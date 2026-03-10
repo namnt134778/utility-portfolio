@@ -1,0 +1,15 @@
+# Next.js
+node_modules/
+.next/
+out/
+build/
+
+# .NET / Visual Studio
+bin/
+obj/
+[Tt]emp/
+*.user
+.vs/
+
+# Docker
+.dockerignore
