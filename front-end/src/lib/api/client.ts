@@ -1,19 +1,28 @@
-import { getAccessTokenForApi } from "../supabase/client";
-
 const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1";
+
+function getAccessToken(): string {
+  if (typeof window === "undefined") return "";
+  return localStorage.getItem("access_token") ?? "";
+}
 
 export async function apiClient<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<{ success: boolean; data: T | null; message: string | null }> {
-  const token = await getAccessTokenForApi();
+  const token = getAccessToken();
   const headers: HeadersInit = {
     "Content-Type": "application/json",
     ...options.headers,
   };
-  if (token) (headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
+  if (token) {
+    (headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
+  }
 
-  const res = await fetch(`${BASE_URL}${path}`, { ...options, headers });
+  const res = await fetch(`${BASE_URL}${path}`, {
+    ...options,
+    headers,
+    credentials: "include",
+  });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     return { success: false, data: null, message: json.message ?? res.statusText };

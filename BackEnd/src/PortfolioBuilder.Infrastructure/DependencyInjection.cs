@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PortfolioBuilder.Application.Interfaces;
 using PortfolioBuilder.Infrastructure.Persistence;
 using PortfolioBuilder.Infrastructure.Persistence.Repositories;
+using PortfolioBuilder.Infrastructure.Auth;
 using PortfolioBuilder.Infrastructure.Supabase;
 
 namespace PortfolioBuilder.Infrastructure;
@@ -20,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<ITemplateRepository, TemplateRepository>();
         services.AddScoped<IPortfolioBlockRepository, PortfolioBlockRepository>();
         services.AddScoped<IStorageService, SupabaseStorageService>();
+        services.AddScoped<IAuthService, SupabaseAuthService>();
 
         return services;
     }

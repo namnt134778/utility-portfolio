@@ -1,30 +1,29 @@
-# See https://aka.ms/customizecontainer to learn how to customize your debug container and how Visual Studio uses this Dockerfile to build your images for faster debugging.
-
-# This stage is used when running from VS in fast mode (Default for Debug configuration)
 FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS base
-USER $APP_UID
 WORKDIR /app
 EXPOSE 8080
-EXPOSE 8081
 
-
-# This stage is used to build the service project
 FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
-COPY ["BackEnd.csproj", "."]
-RUN dotnet restore "./BackEnd.csproj"
-COPY . .
-WORKDIR "/src/."
-RUN dotnet build "./BackEnd.csproj" -c $BUILD_CONFIGURATION -o /app/build
 
-# This stage is used to publish the service project to be copied to the final stage
+# copy solution and projects
+COPY ["PortfolioBuilder.sln", "./"]
+COPY ["src/PortfolioBuilder.API/PortfolioBuilder.API.csproj", "src/PortfolioBuilder.API/"]
+COPY ["src/PortfolioBuilder.Application/PortfolioBuilder.Application.csproj", "src/PortfolioBuilder.Application/"]
+COPY ["src/PortfolioBuilder.Domain/PortfolioBuilder.Domain.csproj", "src/PortfolioBuilder.Domain/"]
+COPY ["src/PortfolioBuilder.Infrastructure/PortfolioBuilder.Infrastructure.csproj", "src/PortfolioBuilder.Infrastructure/"]
+
+RUN dotnet restore "PortfolioBuilder.sln"
+
+COPY . .
+WORKDIR "/src/src/PortfolioBuilder.API"
+RUN dotnet build "PortfolioBuilder.API.csproj" -c $BUILD_CONFIGURATION -o /app/build
+
 FROM build AS publish
 ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "./BackEnd.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
+RUN dotnet publish "PortfolioBuilder.API.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
 
-# This stage is used in production or when running from VS in regular mode (Default when not using the Debug configuration)
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
-ENTRYPOINT ["dotnet", "BackEnd.dll"]
+ENTRYPOINT ["dotnet", "PortfolioBuilder.API.dll"]

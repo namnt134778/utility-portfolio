@@ -1,9 +1,7 @@
-"use client";
-
 type PortfolioSlugPageProps = {
-  params: {
+  params: Promise<{
     slug: string;
-  };
+  }>;
 };
 
 const mockData = {
@@ -28,8 +26,10 @@ const mockData = {
   ],
 };
 
-export default function PortfolioSlugPage({ params }: PortfolioSlugPageProps) {
-  const displaySlug = params.slug;
+export default async function PortfolioSlugPage({
+  params,
+}: PortfolioSlugPageProps) {
+  const { slug: displaySlug } = await params;
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-50">
