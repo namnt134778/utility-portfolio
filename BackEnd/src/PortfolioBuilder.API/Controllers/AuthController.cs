@@ -1,6 +1,9 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.Tokens;
 using PortfolioBuilder.Application.Common;
 using PortfolioBuilder.Application.DTOs.User;
 using PortfolioBuilder.Application.DTOs.Auth;
@@ -14,11 +17,13 @@ public class AuthController : ControllerBase
 {
     private readonly IUserService _userService;
     private readonly IAuthService _authService;
+    private readonly IConfiguration _configuration;
 
-    public AuthController(IUserService userService, IAuthService authService)
+    public AuthController(IUserService userService, IAuthService authService, IConfiguration configuration)
     {
         _userService = userService;
         _authService = authService;
+        _configuration = configuration;
     }
 
     [HttpPost("login")]
@@ -45,5 +50,72 @@ public class AuthController : ControllerBase
         if (user == null)
             user = await _userService.EnsureProfileAsync(id, User.FindFirstValue(ClaimTypes.Email), User.FindFirstValue(ClaimTypes.Name), null, ct);
         return Ok(ApiResponse<UserResponseDto>.Ok(user));
+    }
+
+    [HttpGet("google")]
+    [AllowAnonymous]
+    public IActionResult GoogleLogin([FromQuery] string? redirect)
+    {
+        // Sau này sẽ build URL Google OAuth thật. Hiện tại redirect thẳng về callback để test flow.
+        var callbackUrl = Url.Action(
+            "GoogleCallback",
+            "Auth",
+            new { code = "dummy-code", state = redirect },
+            Request.Scheme
+        );
+
+        return Redirect(callbackUrl!);
+    }
+
+    [HttpGet("google/callback")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GoogleCallback([FromQuery] string code, [FromQuery] string? state, CancellationToken ct)
+    {
+        // TODO: Đổi 'code' lấy token và profile từ Google. Hiện tại mock user để hoàn thiện flow.
+        var googleUserId = Guid.NewGuid();
+        var email = "google-user@example.com";
+        var fullName = "Google User";
+        string? avatarUrl = null;
+
+        var profile = await _userService.EnsureProfileAsync(googleUserId, email, fullName, avatarUrl, ct);
+
+        var jwtSection = _configuration.GetSection("Authentication:Jwt");
+        var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSection["SigningKey"] ?? throw new InvalidOperationException("Authentication:Jwt:SigningKey is required")));
+
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, profile.Id.ToString()),
+            new Claim(ClaimTypes.Email, profile.Email ?? string.Empty),
+            new Claim(ClaimTypes.Name, profile.FullName ?? string.Empty),
+        };
+
+        var token = new JwtSecurityToken(
+            issuer: jwtSection["Issuer"],
+            audience: jwtSection["Audience"],
+            claims: claims,
+            expires: DateTime.UtcNow.AddHours(8),
+            signingCredentials: new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256)
+        );
+
+        var accessToken = new JwtSecurityTokenHandler().WriteToken(token);
+
+        Response.Cookies.Append(
+            "auth_token",
+            accessToken,
+            new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = true,
+                SameSite = SameSiteMode.Lax,
+                Expires = DateTimeOffset.UtcNow.AddHours(8),
+                Path = "/"
+            }
+        );
+
+        var frontendUrl = Environment.GetEnvironmentVariable("FRONTEND_URL")
+                          ?? "http://localhost:3000";
+
+        var redirectPath = string.IsNullOrEmpty(state) ? "/dashboard" : state;
+        return Redirect($"{frontendUrl}{redirectPath}");
     }
 }

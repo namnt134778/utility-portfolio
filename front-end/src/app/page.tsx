@@ -1,4 +1,15 @@
+"use client";
+
+import { getGoogleLoginUrl } from "@/lib/api/auth.api";
+
 export default function Home() {
+  const handleGoogleLogin = () => {
+    const url = getGoogleLoginUrl("/dashboard");
+    if (typeof window !== "undefined") {
+      window.location.href = url;
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-zinc-50 to-zinc-100 text-zinc-900 dark:from-black dark:to-zinc-950 dark:text-zinc-50">
       <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-6 py-8">
@@ -50,6 +61,7 @@ export default function Home() {
             <div className="flex flex-wrap items-center gap-4">
               <button
                 type="button"
+                onClick={handleGoogleLogin}
                 className="rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-zinc-50 shadow-sm transition hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-200"
               >
                 Đăng nhập với Google
